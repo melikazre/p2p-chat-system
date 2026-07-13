@@ -1,0 +1,64 @@
+services:
+  stun-server:
+    build:
+      context: .
+      dockerfile: docker/stun.Dockerfile
+    container_name: stun-server
+    ports:
+      - "8000:8000"
+    networks:
+      - p2p-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  peer-alice:
+    build:
+      context: .
+      dockerfile: docker/peer.Dockerfile
+    container_name: peer-alice
+    depends_on:
+      - stun-server
+    networks:
+      - p2p-network
+    environment:
+      - USERNAME=alice
+      - STUN_SERVER=http://stun-server:8000
+      - TCP_PORT=5001
+    ports:
+      - "5001:5001"
+    stdin_open: true
+    tty: true
+    profiles:
+      - peers
+
+  peer-bob:
+    build:
+      context: .
+      dockerfile: docker/peer.Dockerfile
+    container_name: peer-bob
+    depends_on:
+      - stun-server
+    networks:
+      - p2p-network
+    environment:
+      - USERNAME=bob
+      - STUN_SERVER=http://stun-server:8000
+      - TCP_PORT=5002
+    ports:
+      - "5002:5002"
+    stdin_open: true
+    tty: true
+    profiles:
+      - peers
+
+networks:
+  p2p-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
